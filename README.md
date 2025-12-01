@@ -1,113 +1,79 @@
-# Face Recognition Attendance System
+Smart Attendance Management System (DAA Project)
 
-A sophisticated attendance management system that leverages facial recognition technology, efficient data structures, and a hybrid architecture combining Python, C++, and web technologies.
+Author: Aditya Gandhi
+Repo: Smart-attendance-management-system
 
-## Architecture Overview
+Project Overview
 
-The system implements a unique hybrid architecture that combines the power of multiple technologies to achieve optimal performance:
+This project implements a smart attendance management system using Data Structures and Algorithm (DAA) concepts.
+It stores student records efficiently, supports fast searches, and identifies students with low attendance.
+These low-attendance students are then assigned optimally to limited remedial slots using the Hopcroft–Karp algorithm.
 
-### 1. Core Components
+Key Components
+	1.	AVL Tree
+	•	Stores student records (ID, name, attendance).
+	•	Self-balancing ensures consistent log-time operations.
+	2.	Trie
+	•	Supports prefix-based searches for student names/roll numbers.
+	•	Useful for autocomplete and fast lookups.
+	3.	Hopcroft–Karp Algorithm
+	•	Implements maximum bipartite matching.
+	•	Used to assign low-attendance students to a fixed number of remedial slots efficiently.
 
-#### Backend Server (Python/Flask)
-- Built with Flask framework for RESTful API endpoints
-- Implements facial recognition using dlib and OpenCV
-- Handles real-time face detection and recognition
-- Manages communication between frontend and data processing components
+Algorithm Explanations
 
-#### Data Structure Engine (C++)
-Several specialized C++ executables handle efficient data management:
-- `create_avl.exe`: AVL tree initialization for balanced data storage
-- `create_trie.exe`/`insert_trie.exe`/`search_trie.exe`: Trie-based name lookup system
-- `update_avl.exe`: Efficient updates to the AVL tree structure
-- `threshold.exe`: Attendance threshold calculations
-- `distance.exe`: Vector distance computations for face recognition
+AVL Tree
 
-#### Frontend (Web Interface)
-- Lightweight HTML-based interface
-- Direct integration with the backend server
-- Real-time attendance visualization
+A self-balancing binary search tree that maintains height balance using rotations (LL, RR, LR, RL).
+Use in project:
+	•	Storing student info
+	•	Fast search, insert, delete
+Time Complexity: O(log n) for all operations.
 
-### 2. Data Management
+Trie
 
-#### Serialized Data Storage
-The system maintains several serialized data files for different subjects:
-- `chemistry.dat`
-- `datastructure.dat`
-- `english.dat`
-- `maths.dat`
-- `physics.dat`
-- `total_attendance.dat`
-- `name.dat`
+A character-by-character prefix tree.
+Use in project:
+	•	Searching students by name prefix
+	•	Autocomplete-style lookup
+Time Complexity: O(L), where L is the key length.
 
-#### CSV Data Storage
-Raw attendance data is stored in CSV format:
-- `attendance.csv`: Attendance records
-- `students.csv`: Student information
+Hopcroft–Karp
 
-### 3. Face Recognition Components
+A maximum bipartite matching algorithm with complexity O(E√V).
+Use in project:
+	•	Assigning students with attendance below the threshold to available remedial slots.
+	•	Ensures optimal & fair allocation.
 
-The system uses pre-trained models for accurate face recognition:
-- `dlib_face_recognition_resnet_model_v1.dat`: ResNet-based face recognition model
-- `shape_predictor_68_face_landmarks.dat`: Facial landmark detection model
 
-## Architectural Importance
+  Project Structure (Example)
 
-### 1. Hybrid Processing Approach
-- **Why It Matters**: The combination of Python and C++ allows us to leverage Python's excellent ML libraries while using C++ for performance-critical operations
-- **Performance Impact**: Data structure operations are handled by compiled C++ code, ensuring minimal latency
+/DAA_project
+├─ src/
+│  ├─ avl.cpp
+│  ├─ trie.cpp
+│  ├─ hopcroft_karp.cpp
+│  └─ main.cpp
+├─ include/
+│  └─ *.h
+├─ data/
+│  ├─ students.csv
+│  └─ attendance.csv
+├─ README.md
+└─ build/ (optional)
 
-### 2. Efficient Data Structures
-- **AVL Trees**: Self-balancing trees ensure O(log n) operations for attendance lookups and updates
-- **Trie Implementation**: Enables fast prefix-based name searches with O(m) complexity (where m is name length)
+Compilation & Execution
 
-### 3. Scalable Design
-- Modular architecture allows easy addition of new features
-- Separate executables for different operations enable parallel processing
-- Serialized data storage provides persistence with quick access
+Using g++ (example):
 
-## Performance Features
+Compile:
+g++ -std=c++17 src/*.cpp -o build/attendance_app
 
-1. **Optimized Face Recognition**
-   - Uses dlib's ResNet model for accurate face recognition
-   - Implements facial landmarks for precise face alignment
+Run:
+./build/attendance_app
 
-2. **Fast Data Access**
-   - AVL tree ensures balanced data storage
-   - Trie structure for quick name lookups
-   - Serialized data storage for fast data retrieval
+Notes
+	•	Ensure students.csv and attendance.csv are in the correct data folder or update their paths.
+	•	The system uses AVL + Trie + Hopcroft–Karp as core DAA algorithms.
 
-3. **Real-time Processing**
-   - Efficient C++ implementations for core data structure operations
-   - Optimized vector distance calculations for face matching
 
-## Dependencies
-
-### Python Packages
-- Flask & Flask-CORS for API server
-- dlib for face recognition
-- OpenCV for image processing
-- NumPy for numerical operations
-- Pandas for data handling
-
-### C++ Components
-- Standard Template Library (STL)
-- Custom implementations of AVL and Trie data structures
-
-## Security Considerations
-
-The architecture implements several security measures:
-- Serialized data storage for data integrity
-- Separate executables for critical operations
-- Controlled access to attendance records
-
-## Future Scalability
-
-The modular architecture allows for:
-1. Addition of new subject modules
-2. Integration of different biometric systems
-3. Implementation of additional data structures
-4. Enhanced reporting capabilities
-
----
-
-This architecture demonstrates a practical application of advanced data structures and algorithms in a real-world scenario, combining theoretical concepts with production-ready implementation.
