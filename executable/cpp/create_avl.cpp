@@ -6,7 +6,6 @@
 #include <vector>
 using namespace std;
 
-// Main function: builds AVL from stdin data and serializes to file
 int main(int argc, char* argv[]) {
     if (argc != 2) {
         cerr << "Usage: " << argv[0] << " <output_dat_filename>" << endl;
@@ -16,11 +15,9 @@ int main(int argc, char* argv[]) {
     const string output_filename = argv[1];
     AVLTree avlTree;
 
-    // Read input (attendance + student_id) from stdin
-    // Example input lines: "75 101", "80 102"
     string line;
-    int attendance, studentId;
-    vector<pair<int, int>> data;
+    int attendance;
+    string studentId;
 
     while (getline(cin, line)) {
         if (line.empty()) continue;
@@ -32,7 +29,6 @@ int main(int argc, char* argv[]) {
         }
     }
 
-    // Serialize the constructed AVL tree to file
     if (!avlTree.serialize(output_filename)) {
         cerr << "Error: Failed to serialize AVL tree to " << output_filename << endl;
         return 1;

@@ -8,7 +8,7 @@ using namespace std;
 int main(int argc, char* argv[]) {
     if (argc != 4) {
         cerr << "Usage: " << argv[0] << " <dat_file_name> <threshold> <direction>" << endl;
-        cerr << "  direction: 1 for above threshold, -1 for below threshold" << endl;
+        cerr << "  direction: 1 for above, -1 for below, 0 for equal" << endl;
         return 1;
     }
 
@@ -18,8 +18,8 @@ int main(int argc, char* argv[]) {
     try {
         threshold = stoi(argv[2]);
         direction = stoi(argv[3]);
-        if (direction != 1 && direction != -1) {
-            cerr << "Direction must be 1 (above) or -1 (below)" << endl;
+        if (direction != 1 && direction != -1 && direction != 0) {
+            cerr << "Direction must be 1 (above), -1 (below) or 0 (equal)" << endl;
             return 1;
         }
     } catch (const exception& e) {
@@ -27,25 +27,21 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    ifstream fileCheck(datFilename);
-    if (!fileCheck.is_open()) {
-        cerr << "File not found: " << datFilename << endl;
-        return 1;
-    }
-    fileCheck.close();
-
+    // Deserialization and Check
     AVLTree avlTree;
     if (!avlTree.deserialize(datFilename)) {
         cerr << "Failed to deserialize the AVL tree from " << datFilename << endl;
         return 1;
     }
 
-    vector<int> studentIds = avlTree.getStudentIdsByThreshold(threshold, direction);
+    // Uses vector<string> for studentIds
+    vector<string> studentIds = avlTree.getStudentIdsByThreshold(threshold, direction);
 
     if (studentIds.empty()) {
         cout << "-1" << endl;
     } else {
-        for (int id : studentIds) {
+        // Outputting strings
+        for (const string& id : studentIds) {
             cout << id << endl;
         }
     }

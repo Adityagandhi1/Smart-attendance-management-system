@@ -312,14 +312,12 @@
     <div class="tabs">
         <div class="tab active-tab" id="addTab"><i class="fas fa-user-plus"></i> Add Student</div>
         
-        <!-- Verify Attendance Tab REMOVED -->
-        
         <div class="tab" id="searchTab"><i class="fas fa-search"></i> Search Students</div>
         <div class="tab" id="thresholdTab"><i class="fas fa-chart-bar"></i> Threshold Search</div>
+        <div class="tab" id="assignmentTab"><i class="fas fa-handshake"></i> Resource Allocation</div>
         <div class="tab" id="attendanceTab"><i class="fas fa-list-alt"></i> View Attendance</div>
     </div>
 
-    <!-- Add Student Tab -->
     <div class="tab-content active" id="addTabContent">
         <h2><i class="fas fa-user-plus"></i> Add New Student</h2>
         <form id="addStudentForm">
@@ -337,27 +335,23 @@
             </div>
             <button type="submit"><i class="fas fa-save"></i> Add Student</button>
         </form>
+        <div class="result" id="addStudentResult"></div>
     </div>
 
-    <!-- Verify Attendance Tab REMOVED -->
-    
-
-    <!-- Search Students Tab -->
     <div class="tab-content" id="searchTabContent">
-        <h2><i class="fas fa-search"></i> Search Students</h2>
+        <h2><i class="fas fa-search"></i> Search Students (Trie)</h2>
         <form id="searchForm">
             <div class="form-group">
-                <label for="query"><i class="fas fa-search"></i> Search Query (Name):</label>
-                <input type="text" id="query" name="query" placeholder="Enter student name to search" required>
+                <label for="query"><i class="fas fa-search"></i> Search Query (Name Prefix):</label>
+                <input type="text" id="query" name="query" placeholder="Enter student name prefix to search" required>
             </div>
             <button type="submit"><i class="fas fa-search"></i> Search</button>
         </form>
         <div class="result" id="searchResult"></div>
     </div>
 
-    <!-- Threshold Search Tab -->
     <div class="tab-content" id="thresholdTabContent">
-        <h2><i class="fas fa-chart-bar"></i> Threshold Attendance Search</h2>
+        <h2><i class="fas fa-chart-bar"></i> Threshold Attendance Search (AVL Tree)</h2>
         <form id="thresholdForm">
             <div class="form-group">
                 <label for="thresholdSubject"><i class="fas fa-book"></i> Select Subject:</label>
@@ -378,8 +372,9 @@
             <div class="form-group">
                 <label for="thresholdDirection"><i class="fas fa-sort"></i> Search for students:</label>
                 <select id="thresholdDirection" name="direction" required>
-                    <option value="1">Above threshold</option>
-                    <option value="-1">Below threshold</option>
+                    <option value="1">Above threshold (G)</option>
+                    <option value="-1">Below threshold (L)</option>
+                    <option value="0">Equal to threshold (E)</option>
                 </select>
             </div>
             <button type="submit"><i class="fas fa-filter"></i> Search</button>
@@ -387,7 +382,22 @@
         <div class="result" id="thresholdResult"></div>
     </div>
 
-    <!-- View Attendance Tab -->
+    <div class="tab-content" id="assignmentTabContent">
+        <h2><i class="fas fa-handshake"></i> Optimal Bipartite Matching</h2>
+        <form id="assignmentForm">
+            <div class="form-group">
+                <label for="minThreshold"><i class="fas fa-percentage"></i> Minimum Attendance Threshold:</label>
+                <input type="number" id="minThreshold" name="minThreshold" min="0" max="100" value="60" required>
+            </div>
+            <div class="form-group">
+                <label for="slotCount"><i class="fas fa-calendar-check"></i> Available Remedial Slots:</label>
+                <input type="number" id="slotCount" name="slotCount" min="1" value="10" required>
+            </div>
+            <button type="submit"><i class="fas fa-map-signs"></i> Run Optimal Assignment</button>
+        </form>
+        <div class="result" id="assignmentResult"></div>
+    </div>
+
     <div class="tab-content" id="attendanceTabContent">
         <h2><i class="fas fa-list-alt"></i> View Attendance Records</h2>
         <button id="viewAttendanceBtn"><i class="fas fa-sync-alt"></i> Refresh Attendance Data</button>
@@ -399,35 +409,31 @@
 
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
-    const API_URL = 'http://127.0.0.1:5000';
+    const API_URL = 'http://127.0.0.1:5050';
 
     $(document).ready(function() {
-        // Tab switching functionality
         $(".tab").click(function() {
-            // Get the tab id and corresponding content id
             const tabId = $(this).attr("id");
             const contentId = tabId + "Content";
             
-            // Remove active class from all tabs and add to clicked tab
             $(".tab").removeClass("active-tab");
             $(this).addClass("active-tab");
             
-            // Hide all content areas
             $(".tab-content").removeClass("active").hide();
             
-            // Show the corresponding content area
             $("#" + contentId).addClass("active").show();
+            
+            if (tabId === 'attendanceTab' && $("#attendanceResult").is(':empty')) {
+                $('#viewAttendanceBtn').click();
+            }
         });
 
-        // Ensure initial tab is active
         $("#addTabContent").addClass("active").show();
 
-        // Function to show loading state
         function showLoading(targetElement) {
             $(targetElement).html('<div class="spinner"></div> Loading...');
         }
 
-        // Function to show success message
         function showSuccess(targetElement, message) {
             $(targetElement).html(`
                 <div class="alert alert-success">
@@ -437,7 +443,6 @@
             `);
         }
 
-        // Function to show error message
         function showError(targetElement, message) {
             $(targetElement).html(`
                 <div class="alert alert-error">
@@ -447,22 +452,42 @@
             `);
         }
 
-        // Function to format attendance value with color-coded badges
         function formatAttendance(value) {
+            if (value === null || typeof value === 'undefined' || (typeof value === 'number' && isNaN(value)) || value === '') {
+                return '–';
+            }
+            
             const numValue = parseFloat(value);
+            if (isNaN(numValue)) {
+                return String(value); 
+            }
+
             if (numValue >= 75) {
-                return `<span class="attendance-badge attendance-high">${value}</span>`;
+                return `<span class="attendance-badge attendance-high">${numValue}</span>`;
             } else if (numValue >= 60) {
-                return `<span class="attendance-badge attendance-medium">${value}</span>`;
+                return `<span class="attendance-badge attendance-medium">${numValue}</span>`;
             } else {
-                return `<span class="attendance-badge attendance-low">${value}</span>`;
+                return `<span class="attendance-badge attendance-low">${numValue}</span>`;
             }
         }
+        
+        function formatAssignments(assignments) {
+            let html = '<div style="overflow-x: auto;"><table>';
+            html += '<tr><th>Student ID</th><th>Assigned Slot</th></tr>';
+            assignments.forEach(assignment => {
+                html += `<tr><td>${assignment.student_id || '–'}</td><td>${assignment.slot_id || '–'}</td></tr>`;
+            });
+            html += '</table></div>';
+            return html;
+        }
 
-        // Add student form submission
+        function getStudentProp(student, prop) {
+            return formatAttendance(student ? student[prop] : null);
+        }
+
         $('#addStudentForm').submit(function(e) {
             e.preventDefault();
-            showLoading('#globalResult');
+            showLoading('#addStudentResult');
 
             $.ajax({
                 url: API_URL + '/add_student',
@@ -471,19 +496,17 @@
                 processData: false,
                 contentType: false,
                 success: function(response) {
-                    showSuccess('#globalResult', response.message);
+                    showSuccess('#addStudentResult', response.message);
                     $('#addStudentForm')[0].reset();
-                    // Automatically refresh attendance view after adding a student
                     $('#viewAttendanceBtn').click(); 
                 },
                 error: function(xhr) {
                     const errorMsg = xhr.responseJSON ? xhr.responseJSON.message : 'An unexpected error occurred. Check server console.';
-                    showError('#globalResult', errorMsg);
+                    showError('#addStudentResult', errorMsg);
                 }
             });
         });
 
-        // Search student form submission (Trie Search)
         $('#searchForm').submit(function(e) {
             e.preventDefault();
             showLoading('#searchResult');
@@ -498,17 +521,18 @@
                     let resultHtml = '<h3><i class="fas fa-search-plus"></i> Search Results</h3>';
                     if (response.data && response.data.length > 0) {
                         resultHtml += '<div style="overflow-x: auto;"><table>';
-                        resultHtml += '<tr><th>Name</th><th>Student ID</th><th>Maths</th><th>English</th><th>Chemistry</th><th>Physics</th><th>Data Structure</th><th>Total</th></tr>';
+                        resultHtml += '<tr><th>Name</th><th>Student ID</th><th>RN</th><th>Maths</th><th>English</th><th>Chemistry</th><th>Physics</th><th>Data Structure</th><th>Total</th></tr>';
                         response.data.forEach(student => {
                             resultHtml += `<tr>
-                                <td>${student.name}</td>
-                                <td>${student.student_id}</td>
-                                <td>${formatAttendance(student.maths)}</td>
-                                <td>${formatAttendance(student.english)}</td>
-                                <td>${formatAttendance(student.chemistry)}</td>
-                                <td>${formatAttendance(student.physics)}</td>
-                                <td>${formatAttendance(student.datastructure)}</td>
-                                <td>${formatAttendance(student.total_attendance)}</td>
+                                <td>${getStudentProp(student, 'name')}</td>
+                                <td>${getStudentProp(student, 'student_id')}</td>
+                                <td>${getStudentProp(student, 'rn')}</td>
+                                <td>${getStudentProp(student, 'maths')}</td>
+                                <td>${getStudentProp(student, 'english')}</td>
+                                <td>${getStudentProp(student, 'chemistry')}</td>
+                                <td>${getStudentProp(student, 'physics')}</td>
+                                <td>${getStudentProp(student, 'datastructure')}</td>
+                                <td>${getStudentProp(student, 'total_attendance')}</td>
                             </tr>`;
                         });
                         resultHtml += '</table></div>';
@@ -529,7 +553,6 @@
             });
         });
 
-        // Threshold search form submission (AVL Search)
         $('#thresholdForm').submit(function(e) {
             e.preventDefault();
             showLoading('#thresholdResult');
@@ -537,7 +560,12 @@
             const subject = $('#thresholdSubject').val();
             const threshold = $('#thresholdValue').val();
             const direction = $('#thresholdDirection').val();
-            const directionText = direction === '1' ? 'above' : 'below';
+            
+            let directionText = '';
+            if (direction === '1') directionText = 'above';
+            else if (direction === '-1') directionText = 'below';
+            else if (direction === '0') directionText = 'equal to';
+            else directionText = 'at';
 
             $.ajax({
                 url: API_URL + '/threshold_attendance',
@@ -555,17 +583,18 @@
                     
                     if (response.data && response.data.length > 0) {
                         resultHtml += '<div style="overflow-x: auto;"><table>';
-                        resultHtml += '<tr><th>Student ID</th><th>Name</th><th>Maths</th><th>English</th><th>Chemistry</th><th>Physics</th><th>Data Structure</th><th>Total</th></tr>';
+                        resultHtml += '<tr><th>Student ID</th><th>Name</th><th>RN</th><th>Maths</th><th>English</th><th>Chemistry</th><th>Physics</th><th>Data Structure</th><th>Total</th></tr>';
                         response.data.forEach(student => {
                             resultHtml += `<tr>
-                                <td>${student.student_id}</td>
-                                <td>${student.name}</td>
-                                <td>${formatAttendance(student.maths)}</td>
-                                <td>${formatAttendance(student.english)}</td>
-                                <td>${formatAttendance(student.chemistry)}</td>
-                                <td>${formatAttendance(student.physics)}</td>
-                                <td>${formatAttendance(student.datastructure)}</td>
-                                <td>${formatAttendance(student.total_attendance)}</td>
+                                <td>${getStudentProp(student, 'student_id')}</td>
+                                <td>${getStudentProp(student, 'name')}</td>
+                                <td>${getStudentProp(student, 'rn')}</td>
+                                <td>${getStudentProp(student, 'maths')}</td>
+                                <td>${getStudentProp(student, 'english')}</td>
+                                <td>${getStudentProp(student, 'chemistry')}</td>
+                                <td>${getStudentProp(student, 'physics')}</td>
+                                <td>${getStudentProp(student, 'datastructure')}</td>
+                                <td>${getStudentProp(student, 'total_attendance')}</td>
                             </tr>`;
                         });
                         resultHtml += '</table></div>';
@@ -586,7 +615,43 @@
             });
         });
 
-        // View attendance button
+        $('#assignmentForm').submit(function(e) {
+            e.preventDefault();
+            showLoading('#assignmentResult');
+
+            const minThreshold = $('#minThreshold').val();
+            const slotCount = $('#slotCount').val();
+
+            $.ajax({
+                url: API_URL + '/optimal_assignment',
+                type: 'POST',
+                data: {
+                    minThreshold: minThreshold,
+                    slotCount: slotCount
+                },
+                success: function(response) {
+                    let resultHtml = `<h3><i class="fas fa-trophy"></i> Optimal Assignment Results</h3>`;
+                    
+                    if (response.data && response.data.length > 0) {
+                        resultHtml += `<p class="alert alert-success">Successfully matched ${response.data.length} student(s) to remedial slots.</p>`;
+                        resultHtml += formatAssignments(response.data);
+                    } else {
+                        resultHtml += `
+                            <div class="alert alert-error">
+                                <i class="fas fa-info-circle"></i>
+                                <span>${response.message || 'No students required remediation or no optimal assignment found.'}</span>
+                            </div>
+                        `;
+                    }
+                    $('#assignmentResult').html(resultHtml);
+                },
+                error: function(xhr) {
+                    const errorMsg = xhr.responseJSON ? xhr.responseJSON.message : 'An error occurred during optimal assignment. Check C++ hk_matcher executable.';
+                    showError('#assignmentResult', errorMsg);
+                }
+            });
+        });
+
         $('#viewAttendanceBtn').click(function() {
             showLoading('#attendanceResult');
 
@@ -598,17 +663,18 @@
                     
                     if (response.data && response.data.length > 0) {
                         resultHtml += '<div style="overflow-x: auto;"><table>';
-                        resultHtml += '<tr><th>Student ID</th><th>Name</th><th>Maths</th><th>English</th><th>Chemistry</th><th>Physics</th><th>Data Structure</th><th>Total</th></tr>';
+                        resultHtml += '<tr><th>Student ID</th><th>Name</th><th>RN</th><th>Maths</th><th>English</th><th>Chemistry</th><th>Physics</th><th>Data Structure</th><th>Total</th></tr>';
                         response.data.forEach(student => {
                             resultHtml += `<tr>
-                                <td>${student.student_id}</td>
-                                <td>${student.name}</td>
-                                <td>${formatAttendance(student.maths)}</td>
-                                <td>${formatAttendance(student.english)}</td>
-                                <td>${formatAttendance(student.chemistry)}</td>
-                                <td>${formatAttendance(student.physics)}</td>
-                                <td>${formatAttendance(student.datastructure)}</td>
-                                <td>${formatAttendance(student.total_attendance)}</td>
+                                <td>${getStudentProp(student, 'student_id')}</td>
+                                <td>${getStudentProp(student, 'name')}</td>
+                                <td>${getStudentProp(student, 'rn')}</td>
+                                <td>${getStudentProp(student, 'maths')}</td>
+                                <td>${getStudentProp(student, 'english')}</td>
+                                <td>${getStudentProp(student, 'chemistry')}</td>
+                                <td>${getStudentProp(student, 'physics')}</td>
+                                <td>${getStudentProp(student, 'datastructure')}</td>
+                                <td>${getStudentProp(student, 'total_attendance')}</td>
                             </tr>`;
                         });
                         resultHtml += '</table></div>';
@@ -629,14 +695,12 @@
             });
         });
 
-        // Auto-load attendance on tab click
         $("#attendanceTab").click(function() {
             if ($("#attendanceResult").is(':empty')) {
                 $('#viewAttendanceBtn').click();
             }
         });
         
-        // Initial setup to load default tab
         $("#addTab").click();
     });
 </script>

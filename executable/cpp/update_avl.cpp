@@ -16,11 +16,13 @@ int main(int argc, char* argv[]) {
     }
 
     const string datFilename = argv[1];
-    int newAttendance, studentId;
+    int newAttendance;
+    
+    // FIX: Change studentId from int to string, and read directly from argv[3]
+    const string studentId = argv[3];
     
     try {
         newAttendance = stoi(argv[2]);
-        studentId = stoi(argv[3]);
         
         if (newAttendance < 0 || newAttendance > 100) {
             cerr << "Attendance should be between 0 and 100" << endl;
@@ -33,16 +35,12 @@ int main(int argc, char* argv[]) {
     
     AVLTree avlTree;
     
-    // Attempt to deserialize (load) the existing file
     bool deserialize_success = avlTree.deserialize(datFilename);
     
     if (!deserialize_success) {
-        // If file doesn't exist, treat it as a new file and insert the student
         cout << "File not found or failed to load. Initializing new AVL tree for student ID " << studentId << "." << endl;
     } 
 
-    // Update the attendance for the student ID. 
-    // This handles both inserting a new student and updating an existing one.
     bool studentFoundBeforeUpdate = avlTree.updateAttendance(studentId, newAttendance);
     
     if (studentFoundBeforeUpdate) {
@@ -51,7 +49,6 @@ int main(int argc, char* argv[]) {
         cout << "Inserted new entry for student ID " << studentId << " with attendance " << newAttendance << endl;
     }
     
-    // Serialize the updated AVL tree back to the file
     if (!avlTree.serialize(datFilename)) {
         cerr << "Failed to serialize the updated AVL tree to " << datFilename << endl;
         return 1;
@@ -59,4 +56,3 @@ int main(int argc, char* argv[]) {
     
     return 0;
 }
-

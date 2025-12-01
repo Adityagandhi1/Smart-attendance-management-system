@@ -10,10 +10,9 @@
 
 using namespace std;
 
-// AVL Tree Node structure
 struct AVLNode {
     int attendance;
-    vector<int> studentIds;
+    vector<string> studentIds;
     int height;
     shared_ptr<AVLNode> left;
     shared_ptr<AVLNode> right;
@@ -21,7 +20,7 @@ struct AVLNode {
     AVLNode(int attend) 
         : attendance(attend), height(1), left(nullptr), right(nullptr) {}
 
-    AVLNode(int attend, int studentId) 
+    AVLNode(int attend, const string& studentId) 
         : attendance(attend), height(1), left(nullptr), right(nullptr) {
         studentIds.push_back(studentId);
     }
@@ -85,8 +84,7 @@ private:
         return node;
     }
     
-    // Core insertion logic
-    shared_ptr<AVLNode> insertNode(shared_ptr<AVLNode> node, int attendance, int studentId) {
+    shared_ptr<AVLNode> insertNode(shared_ptr<AVLNode> node, int attendance, const string& studentId) {
         if (!node) return make_shared<AVLNode>(attendance, studentId);
         if (attendance < node->attendance) {
             node->left = insertNode(node->left, attendance, studentId);
@@ -101,7 +99,6 @@ private:
         return balanceNode(node);
     }
 
-    // --- Core BINARY Serialization Logic ---
     void serializeHelper(ofstream& outFile, const shared_ptr<AVLNode>& node) {
         if (!node) {
             int nullMarker = -1;
@@ -112,14 +109,15 @@ private:
         size_t numIds = node->studentIds.size();
         outFile.write(reinterpret_cast<const char*>(&numIds), sizeof(size_t));
         for (const auto& id : node->studentIds) {
-            outFile.write(reinterpret_cast<const char*>(&id), sizeof(int));
+            size_t idLength = id.length();
+            outFile.write(reinterpret_cast<const char*>(&idLength), sizeof(size_t));
+            outFile.write(id.c_str(), idLength);
         }
         outFile.write(reinterpret_cast<const char*>(&node->height), sizeof(int));
         serializeHelper(outFile, node->left);
         serializeHelper(outFile, node->right);
     }
 
-    // --- Core BINARY Deserialization Logic ---
     shared_ptr<AVLNode> deserializeHelper(ifstream& inFile) {
         int attendance;
         inFile.read(reinterpret_cast<char*>(&attendance), sizeof(int));
@@ -129,8 +127,10 @@ private:
         size_t numIds;
         inFile.read(reinterpret_cast<char*>(&numIds), sizeof(size_t));
         for (size_t i = 0; i < numIds; ++i) {
-            int studentId;
-            inFile.read(reinterpret_cast<char*>(&studentId), sizeof(int));
+            size_t idLength;
+            inFile.read(reinterpret_cast<char*>(&idLength), sizeof(size_t));
+            string studentId(idLength, '\0');
+            inFile.read(&studentId[0], idLength);
             node->studentIds.push_back(studentId);
         }
         inFile.read(reinterpret_cast<char*>(&node->height), sizeof(int));
@@ -139,35 +139,46 @@ private:
         return node;
     }
     
-    // --- Threshold Search Helper Logic ---
     void collectStudentIds(const shared_ptr<AVLNode>& node, 
                           int threshold, 
                           int direction, 
-                          map<int, vector<int>, greater<int>>& result) {
+                          map<int, vector<string>, greater<int>>& result) {
         if (!node) return;
-        if ((direction > 0 && node->attendance >= threshold) || 
-            (direction < 0 && node->attendance <= threshold)) {
+        
+        bool condition_met = false;
+        if (direction > 0 && node->attendance >= threshold) {
+            condition_met = true;
+        } else if (direction < 0 && node->attendance <= threshold) {
+            condition_met = true;
+        } else if (direction == 0 && node->attendance == threshold) {
+            condition_met = true;
+        }
+
+        if (condition_met) {
             result[node->attendance].insert(result[node->attendance].end(), 
                                            node->studentIds.begin(), 
                                            node->studentIds.end());
         }
-        collectStudentIds(node->left, threshold, direction, result);
-        collectStudentIds(node->right, threshold, direction, result);
+        
+        if (direction >= 0 || node->attendance > threshold) {
+            collectStudentIds(node->left, threshold, direction, result);
+        }
+        if (direction <= 0 || node->attendance < threshold) {
+            collectStudentIds(node->right, threshold, direction, result);
+        }
     }
     
-    // Helper functions for updateAttendance (must be declared)
     shared_ptr<AVLNode> removeNode(shared_ptr<AVLNode> node);
     shared_ptr<AVLNode> findMin(shared_ptr<AVLNode> node);
-    shared_ptr<AVLNode> removeStudentId(shared_ptr<AVLNode> node, int studentId);
+    shared_ptr<AVLNode> removeStudentId(shared_ptr<AVLNode> node, const string& studentId);
     
 public:
     AVLTree() : root(nullptr), studentFound(false) {}
 
-    void insert(int attendance, int studentId) {
+    void insert(int attendance, const string& studentId) {
         root = insertNode(root, attendance, studentId);
     }
     
-    // Public Binary I/O Functions
     bool serialize(const string& filename) {
         ofstream outFile(filename, ios::binary);
         if (!outFile) return false;
@@ -184,27 +195,23 @@ public:
         return true;
     }
     
-    // Function for update_avl.cpp
-    bool updateAttendance(int studentId, int newAttendance) {
+    bool updateAttendance(const string& studentId, int newAttendance) {
         studentFound = false;
         root = removeStudentId(root, studentId);
         root = insertNode(root, newAttendance, studentId);
         return studentFound;
     }
     
-    // Function for threshold.cpp
-    vector<int> getStudentIdsByThreshold(int threshold, int direction) {
-        map<int, vector<int>, greater<int>> attendanceMap;
+    vector<string> getStudentIdsByThreshold(int threshold, int direction) {
+        map<int, vector<string>, greater<int>> attendanceMap;
         collectStudentIds(root, threshold, direction, attendanceMap);
-        vector<int> result;
+        vector<string> result;
         for (const auto& [attendance, ids] : attendanceMap) {
             result.insert(result.end(), ids.begin(), ids.end());
         }
         return result;
     }
 };
-
-// --- IMPLEMENTATIONS (Kept here for simplicity, typically go in a CPP file) ---
 
 shared_ptr<AVLNode> AVLTree::removeNode(shared_ptr<AVLNode> node) {
     if (!node->left) return node->right;
@@ -222,7 +229,7 @@ shared_ptr<AVLNode> AVLTree::findMin(shared_ptr<AVLNode> node) {
     return node;
 }
 
-shared_ptr<AVLNode> AVLTree::removeStudentId(shared_ptr<AVLNode> node, int studentId) {
+shared_ptr<AVLNode> AVLTree::removeStudentId(shared_ptr<AVLNode> node, const string& studentId) {
     if (!node) return nullptr;
     
     auto it = find(node->studentIds.begin(), node->studentIds.end(), studentId);
@@ -240,7 +247,8 @@ shared_ptr<AVLNode> AVLTree::removeStudentId(shared_ptr<AVLNode> node, int stude
 
 AVLTree buildAVLTree() {
     AVLTree tree;
-    int attendance, studentId;
+    int attendance;
+    string studentId;
     while (cin >> attendance >> studentId) {
         if (attendance < 0 || attendance > 100) continue;
         tree.insert(attendance, studentId);
